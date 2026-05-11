@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>La Cafetería</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header>
+    <h1>&#9749; La Cafetería</h1>
+    <p>Sistema de pedidos de café</p>
+  </header>
+
+  <div class="card">
+    <h2>Hacer un pedido</h2>
+    <div class="menu-coffee" id="menuCoffees"></div>
+    <div class="input-row">
+      <input type="text" id="productoInput" placeholder="Seleccionar o escribe un producto..." />
+      <button class="primary" id="pedirBtn" onclick="startOrder()">Pedir &#9749;</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Estado del pedido</h2>
+    <div class="step-indicator">
+      <div class="step" id="step1">1. Recibir pedido</div>
+      <div class="step" id="step2">2. Preparar café</div>
+      <div class="step" id="step3">3. Entrega</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Registro de actividad</h2>
+    <button class="clear" onclick="cleanActivity()">Limpiar</button>
+    <div class="log" id="logContainer">
+      <div class="empty-log">Realiza un pedido para ver la actividad...</div>
+    </div>
+  </div>
+
+  <script src="cafeteria.js"></script>
+  <script>
+    const vCoffee = document.getElementById("menuCoffees");
+    menu.forEach(item => {
+      const sCoffee = document.createElement("span");
+      sCoffee.className = "sCoffee";
+      sCoffee.textContent = item;
+      sCoffee.onclick = () => {
+        document.getElementById("productoInput").value = item;
+        document.querySelectorAll(".sCoffee").forEach(c => c.classList.remove("active"));
+        sCoffee.classList.add("active");
+      };
+      vCoffee.appendChild(sCoffee);
+    });
+
+    function timestamp() {
+      return new Date().toLocaleTimeString("es-PE", { hour12: false });
+    }
+
+    function addActivity(texto, tipo = "info") {
+      const container = document.getElementById("logContainer");
+      const empty = container.querySelector(".empty-log");
+      if (empty) empty.remove();
+
+      const entry = document.createElement("div");
+      entry.className = `log-entry ${tipo}`;
+      entry.innerHTML = `<span class="time">${timestamp()}</span><span class="text">${texto}</span>`;
+      container.appendChild(entry);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function cleanActivity() {
+      const container = document.getElementById("logContainer");
+      container.innerHTML = '<div class="empty-log">Realiza un pedido para ver la actividad...</div>';
+      resetSteps();
+    }
+
+    function setStep(n, estado) {
+      document.getElementById(`step${n}`).className = `step ${estado}`;
+    }
+
+    function resetSteps() {
+      [1, 2, 3].forEach(n => setStep(n, ""));
+    }
+
+    async function startOrder() {
+      const input = document.getElementById("productoInput");
+      const btn   = document.getElementById("pedirBtn");
+      const producto = input.value.trim();
+
+      if (!producto) { input.focus(); return; }
+
+      btn.disabled = true;
+      cleanActivity();
+
+      addActivity(`Pedido enviado: <strong>${producto}</strong>`, "pending");
+      setStep(1, "active");
+      addActivity("&#9203; Procesando pedido (~6 seg)...", "info");
+
+      const r = await procesarPedido(producto);
+
+      if (r.exito) {
+        setStep(1, "done");
+        setStep(2, "done");
+        setStep(3, "done");
+        addActivity(`&#10004; ${r.paso1}`, "success");
+        addActivity(`&#10004; ${r.paso2}`, "success");
+        addActivity(`&#9989; Entregado: ${r.paso2}`, "success");
+      } else {
+        const fallo1 = r.error.includes("menú");
+        setStep(1, fallo1 ? "failed" : "done");
+        setStep(2, fallo1 ? "failed" : "failed");
+        setStep(3, "failed");
+        addActivity(`&#10060; ${r.error}`, "error");
+      }
+
+      input.value = "";
+      document.querySelectorAll(".sCoffee").forEach(c => c.classList.remove("active"));
+      btn.disabled = false;
+    }
+
+    document.getElementById("productoInput").addEventListener("keydown", e => {
+      if (e.key === "Enter") startOrder();
+    });
+  </script>
+</body>
+</html>
